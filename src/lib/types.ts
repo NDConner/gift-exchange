@@ -40,6 +40,8 @@ export interface Profile {
   gender: string | null;
   age_range: string | null;
   interests: string[];
+  interest_details: Record<string, string>; // category -> free-text "go deeper" detail
+  likes: string[]; // free-form "other things I like" beyond the fixed categories
   favorite_brands: string[];
   sizes: string | null;
   about: string | null;

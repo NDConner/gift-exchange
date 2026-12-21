@@ -58,6 +58,8 @@ export type ProfilePrefsInput = {
   gender?: string | null;
   age_range?: string | null;
   interests?: string[];
+  interest_details?: Record<string, string>;
+  likes?: string[];
   favorite_brands?: string[];
   sizes?: string | null;
   about?: string | null;
@@ -66,6 +68,20 @@ export type ProfilePrefsInput = {
 
 const cleanList = (xs?: string[]) =>
   Array.from(new Set((xs ?? []).map((s) => s.trim()).filter(Boolean))).slice(0, 40);
+
+// Per-category detail map; keep only non-empty values, and (when the selected
+// categories are known) drop details for categories no longer selected.
+const cleanDetails = (details?: Record<string, string>, keepKeys?: string[]) => {
+  const out: Record<string, string> = {};
+  if (!details) return out;
+  const allow = keepKeys ? new Set(keepKeys) : null;
+  for (const [k, v] of Object.entries(details)) {
+    const key = String(k).trim().slice(0, 60);
+    const val = String(v ?? "").trim().slice(0, 300);
+    if (key && val && (!allow || allow.has(key))) out[key] = val;
+  }
+  return out;
+};
 
 export async function saveProfilePrefs(input: ProfilePrefsInput) {
   const supabase = await createClient();
@@ -79,6 +95,12 @@ export async function saveProfilePrefs(input: ProfilePrefsInput) {
   if (input.gender !== undefined) update.gender = input.gender?.trim() || null;
   if (input.age_range !== undefined) update.age_range = input.age_range?.trim() || null;
   if (input.interests !== undefined) update.interests = cleanList(input.interests);
+  if (input.interest_details !== undefined)
+    update.interest_details = cleanDetails(
+      input.interest_details,
+      input.interests !== undefined ? cleanList(input.interests) : undefined,
+    );
+  if (input.likes !== undefined) update.likes = cleanList(input.likes);
   if (input.favorite_brands !== undefined) update.favorite_brands = cleanList(input.favorite_brands);
   if (input.sizes !== undefined) update.sizes = input.sizes?.trim().slice(0, 500) || null;
   if (input.about !== undefined) update.about = input.about?.trim().slice(0, 1000) || null;

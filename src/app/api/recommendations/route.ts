@@ -12,6 +12,8 @@ type Prof = {
   gender: string | null;
   age_range: string | null;
   interests: string[] | null;
+  interest_details: Record<string, string> | null;
+  likes: string[] | null;
   favorite_brands: string[] | null;
   sizes: string | null;
   about: string | null;
@@ -23,6 +25,9 @@ function buildPrompt(p: Prof, opts: { self: boolean; occasion?: string | null; b
   if (p.gender) facts.push(`Gender: ${p.gender}`);
   if (p.age_range) facts.push(`Age range: ${p.age_range}`);
   if (p.interests?.length) facts.push(`Interests: ${p.interests.join(", ")}`);
+  const details = Object.entries(p.interest_details ?? {}).filter(([, v]) => v?.trim());
+  if (details.length) facts.push(`Specifics by interest:\n${details.map(([k, v]) => `  - ${k}: ${v}`).join("\n")}`);
+  if (p.likes?.length) facts.push(`Other things they like: ${p.likes.join(", ")}`);
   if (p.favorite_brands?.length) facts.push(`Favorite brands: ${p.favorite_brands.join(", ")}`);
   if (p.sizes) facts.push(`Sizes: ${p.sizes}`);
   if (p.about) facts.push(`Other notes: ${p.about}`);
@@ -100,7 +105,7 @@ export async function POST(req: Request) {
   // ideas for the person they're shopping for.
   const { data: profile } = await supabase
     .from("profiles")
-    .select("display_name,gender,age_range,interests,favorite_brands,sizes,about")
+    .select("display_name,gender,age_range,interests,interest_details,likes,favorite_brands,sizes,about")
     .eq("id", targetId)
     .single();
   if (!profile) return NextResponse.json({ error: "no_profile" }, { status: 404 });
