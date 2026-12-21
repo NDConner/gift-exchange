@@ -61,6 +61,7 @@ export type ProfilePrefsInput = {
   interest_details?: Record<string, string>;
   likes?: string[];
   favorite_brands?: string[];
+  budget?: string | null;
   sizes?: string | null;
   about?: string | null;
   markOnboarded?: boolean;
@@ -102,6 +103,7 @@ export async function saveProfilePrefs(input: ProfilePrefsInput) {
     );
   if (input.likes !== undefined) update.likes = cleanList(input.likes);
   if (input.favorite_brands !== undefined) update.favorite_brands = cleanList(input.favorite_brands);
+  if (input.budget !== undefined) update.budget = input.budget?.trim().slice(0, 40) || null;
   if (input.sizes !== undefined) update.sizes = input.sizes?.trim().slice(0, 500) || null;
   if (input.about !== undefined) update.about = input.about?.trim().slice(0, 1000) || null;
   if (input.markOnboarded) update.onboarded_at = new Date().toISOString();

@@ -15,6 +15,7 @@ type Prof = {
   interest_details: Record<string, string> | null;
   likes: string[] | null;
   favorite_brands: string[] | null;
+  budget: string | null;
   sizes: string | null;
   about: string | null;
 };
@@ -32,7 +33,9 @@ function buildPrompt(p: Prof, opts: { self: boolean; occasion?: string | null; b
   if (p.sizes) facts.push(`Sizes: ${p.sizes}`);
   if (p.about) facts.push(`Other notes: ${p.about}`);
   if (opts.occasion) facts.push(`Occasion: ${opts.occasion}`);
-  if (opts.budget) facts.push(`Budget: ${opts.budget}`);
+  // Per-request budget wins; otherwise fall back to the saved profile budget.
+  const budget = opts.budget || p.budget;
+  if (budget) facts.push(`Budget: ${budget}`);
   const profile = facts.length ? facts.join("\n") : "No preferences provided — suggest broadly appealing, popular gifts.";
 
   return `I'm looking for gift ideas for ${name}. Here is what I know:
@@ -105,7 +108,7 @@ export async function POST(req: Request) {
   // ideas for the person they're shopping for.
   const { data: profile } = await supabase
     .from("profiles")
-    .select("display_name,gender,age_range,interests,interest_details,likes,favorite_brands,sizes,about")
+    .select("display_name,gender,age_range,interests,interest_details,likes,favorite_brands,budget,sizes,about")
     .eq("id", targetId)
     .single();
   if (!profile) return NextResponse.json({ error: "no_profile" }, { status: 404 });

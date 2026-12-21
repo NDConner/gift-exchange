@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check, Loader2, Sparkles, X } from "lucide-react";
 import {
   AGE_RANGE_OPTIONS,
+  BUDGET_OPTIONS,
   GENDER_OPTIONS,
   INTEREST_OPTIONS,
   type Profile,
@@ -21,6 +22,7 @@ type Initial = Partial<
     | "interest_details"
     | "likes"
     | "favorite_brands"
+    | "budget"
     | "sizes"
     | "about"
   >
@@ -142,6 +144,7 @@ export function ProfilePrefsForm({
   const [details, setDetails] = useState<Record<string, string>>(initial.interest_details ?? {});
   const [likes, setLikes] = useState<string[]>(initial.likes ?? []);
   const [brands, setBrands] = useState<string[]>(initial.favorite_brands ?? []);
+  const [budget, setBudget] = useState<string | null>(initial.budget ?? null);
   const [sizes, setSizes] = useState(initial.sizes ?? "");
   const [about, setAbout] = useState(initial.about ?? "");
   const [busy, setBusy] = useState(false);
@@ -163,6 +166,7 @@ export function ProfilePrefsForm({
       interest_details: details,
       likes,
       favorite_brands: brands,
+      budget,
       sizes,
       about,
       markOnboarded,
@@ -211,6 +215,20 @@ export function ProfilePrefsForm({
               </Chip>
             ))}
           </div>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <p className={labelCls}>
+          Gift budget <span className="font-normal text-muted-foreground">(optional)</span>
+        </p>
+        <p className={hintCls}>Roughly the price range for gifts — tunes your gift ideas.</p>
+        <div className="flex flex-wrap gap-2">
+          {BUDGET_OPTIONS.map((b) => (
+            <Chip key={b} active={budget === b} onClick={() => setBudget(budget === b ? null : b)}>
+              {b}
+            </Chip>
+          ))}
         </div>
       </div>
 

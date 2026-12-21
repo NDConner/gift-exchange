@@ -20,7 +20,7 @@ export default async function SettingsPage() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("display_name,email,default_anonymous,gender,age_range,interests,interest_details,likes,favorite_brands,sizes,about")
+    .select("display_name,email,default_anonymous,gender,age_range,interests,interest_details,likes,favorite_brands,budget,sizes,about")
     .eq("id", user.id)
     .single();
   const p = (profile ?? {}) as Partial<Profile>;
@@ -88,6 +88,7 @@ export default async function SettingsPage() {
                 interest_details: p.interest_details ?? {},
                 likes: p.likes ?? [],
                 favorite_brands: p.favorite_brands ?? [],
+                budget: p.budget ?? null,
                 sizes: p.sizes ?? "",
                 about: p.about ?? "",
               }}

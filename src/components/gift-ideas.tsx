@@ -12,6 +12,7 @@ export function GiftIdeas({
   addLabel,
   onAdd,
   triggerLabel,
+  defaultBudget,
 }: {
   forUserId?: string;
   targetName?: string;
@@ -19,13 +20,14 @@ export function GiftIdeas({
   aiConfigured: boolean;
   addLabel: string;
   triggerLabel: string;
+  defaultBudget?: string | null;
   onAdd: (idea: GiftIdea) => Promise<{ ok?: boolean; error?: string } | void> | void;
 }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [ideas, setIdeas] = useState<GiftIdea[]>([]);
   const [occasion, setOccasion] = useState("");
-  const [budget, setBudget] = useState("");
+  const [budget, setBudget] = useState(defaultBudget ?? "");
   const [err, setErr] = useState<string | null>(null);
   const [added, setAdded] = useState<Set<number>>(new Set());
   const [ran, setRan] = useState(false);

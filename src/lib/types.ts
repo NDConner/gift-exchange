@@ -13,6 +13,7 @@ export const OCCASIONS = ["Christmas", "Birthday", "Just because", "Wedding", "B
 // ---------------------------------------------------------------------------
 export const GENDER_OPTIONS = ["Female", "Male", "Non-binary", "Prefer not to say"] as const;
 export const AGE_RANGE_OPTIONS = ["Under 18", "18–24", "25–34", "35–44", "45–54", "55–64", "65+"] as const;
+export const BUDGET_OPTIONS = ["Under $25", "$25–$50", "$50–$100", "$100–$250", "$250+"] as const;
 export const INTEREST_OPTIONS = [
   "Clothes",
   "Shoes",
@@ -43,6 +44,7 @@ export interface Profile {
   interest_details: Record<string, string>; // category -> free-text "go deeper" detail
   likes: string[]; // free-form "other things I like" beyond the fixed categories
   favorite_brands: string[];
+  budget: string | null; // typical gift price range (BUDGET_OPTIONS label), tunes recommendations
   sizes: string | null;
   about: string | null;
   onboarded_at: string | null;

@@ -87,6 +87,7 @@ export function OwnerEditor({
   contactEmails = [],
   shareOrigin,
   aiConfigured = false,
+  aiBudget = null,
 }: {
   list: WishList;
   initialItems: ListItem[];
@@ -95,6 +96,7 @@ export function OwnerEditor({
   contactEmails?: string[];
   shareOrigin: string;
   aiConfigured?: boolean;
+  aiBudget?: string | null;
 }) {
   const [items, setItems] = useState<ListItem[]>(initialItems);
   const [title, setTitle] = useState(list.title);
@@ -278,6 +280,7 @@ export function OwnerEditor({
             <GiftIdeas
               selfMode
               aiConfigured={aiConfigured}
+              defaultBudget={aiBudget}
               triggerLabel="Need ideas? Get gift ideas for your list"
               addLabel="Add to my list"
               onAdd={async (idea) => {

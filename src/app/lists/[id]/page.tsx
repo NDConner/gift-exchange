@@ -48,6 +48,7 @@ export default async function ListPage({
       .order("created_at", { ascending: true });
     const { data: myGroups } = await supabase.from("groups").select("id,name").order("name");
     const { data: contacts } = await supabase.from("contacts").select("email").order("email");
+    const { data: meProf } = await supabase.from("profiles").select("budget").eq("id", user.id).single();
     return (
       <OwnerEditor
         list={list as WishList}
@@ -57,6 +58,7 @@ export default async function ListPage({
         contactEmails={(contacts ?? []).map((c) => c.email)}
         shareOrigin={await siteOrigin()}
         aiConfigured={!!process.env.ANTHROPIC_API_KEY}
+        aiBudget={meProf?.budget ?? null}
       />
     );
   }
