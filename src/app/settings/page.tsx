@@ -5,8 +5,9 @@ import { Wordmark } from "@/components/brand";
 import { createClient } from "@/lib/supabase/server";
 import { SettingsForm } from "./settings-form";
 import { ProfileForm } from "./profile-form";
+import { ProfilePrefsForm } from "@/components/profile-prefs-form";
 import { ContactsManager } from "./contacts-manager";
-import type { Contact } from "@/lib/types";
+import type { Contact, Profile } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -19,9 +20,10 @@ export default async function SettingsPage() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("display_name,email,default_anonymous")
+    .select("display_name,email,default_anonymous,gender,age_range,interests,favorite_brands,sizes,about")
     .eq("id", user.id)
     .single();
+  const p = (profile ?? {}) as Partial<Profile>;
 
   const { data: contacts } = await supabase
     .from("contacts")
@@ -69,6 +71,26 @@ export default async function SettingsPage() {
                 <LogOut className="h-4 w-4" /> Sign out
               </button>
             </form>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-card p-5">
+          <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">Your gift profile</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Optional — powers your gift ideas and helps others shop for you.
+          </p>
+          <div className="mt-4">
+            <ProfilePrefsForm
+              initial={{
+                gender: p.gender ?? null,
+                age_range: p.age_range ?? null,
+                interests: p.interests ?? [],
+                favorite_brands: p.favorite_brands ?? [],
+                sizes: p.sizes ?? "",
+                about: p.about ?? "",
+              }}
+              mode="settings"
+            />
           </div>
         </div>
 

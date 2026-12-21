@@ -51,6 +51,8 @@ export async function authenticate(_prev: AuthState, formData: FormData): Promis
       // Only happens if email confirmation is re-enabled on the project.
       return { error: "Account created — please sign in." };
     }
+    // New account → send them through the optional profile setup, then onward.
+    redirect(`/welcome?next=${encodeURIComponent(next)}`);
   } else {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) return { error: friendly(error.message) };

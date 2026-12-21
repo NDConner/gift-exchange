@@ -33,6 +33,7 @@ import {
 } from "@/app/lists/actions";
 import { OwnerItemCard, type ItemPatch } from "./owner-item-card";
 import { SharePanel } from "./share-panel";
+import { GiftIdeas } from "@/components/gift-ideas";
 
 function SortableRow({
   item,
@@ -85,6 +86,7 @@ export function OwnerEditor({
   myGroups,
   contactEmails = [],
   shareOrigin,
+  aiConfigured = false,
 }: {
   list: WishList;
   initialItems: ListItem[];
@@ -92,6 +94,7 @@ export function OwnerEditor({
   myGroups: { id: string; name: string }[];
   contactEmails?: string[];
   shareOrigin: string;
+  aiConfigured?: boolean;
 }) {
   const [items, setItems] = useState<ListItem[]>(initialItems);
   const [title, setTitle] = useState(list.title);
@@ -269,6 +272,31 @@ export function OwnerEditor({
               <Plus className="h-4 w-4" /> Add
             </button>
           </form>
+
+          {/* AI gift ideas for your own list (from your profile + live web search) */}
+          <div className="mt-4">
+            <GiftIdeas
+              selfMode
+              aiConfigured={aiConfigured}
+              triggerLabel="Need ideas? Get gift ideas for your list"
+              addLabel="Add to my list"
+              onAdd={async (idea) => {
+                const r = await addItem(list.id, idea.title);
+                if (r?.item) {
+                  const item = { ...(r.item as ListItem), options: [] as ItemOption[] };
+                  setItems((prev) => [...prev, item]);
+                  if (idea.url) {
+                    const links = [{ url: idea.url, label: null, link_meta: null }];
+                    await updateItem(item.id, { links });
+                    setItems((prev) =>
+                      prev.map((i) => (i.id === item.id ? { ...i, links, url: null, link_meta: null } : i)),
+                    );
+                  }
+                }
+                return r;
+              }}
+            />
+          </div>
 
           <button
             type="button"

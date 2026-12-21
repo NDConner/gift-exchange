@@ -9,6 +9,55 @@ export const PRIORITY_LABELS: Record<Priority, string> = {
 export const OCCASIONS = ["Christmas", "Birthday", "Just because", "Wedding", "Baby", "Graduation"];
 
 // ---------------------------------------------------------------------------
+// Profiles — optional, gift-relevant preferences (all fields optional)
+// ---------------------------------------------------------------------------
+export const GENDER_OPTIONS = ["Female", "Male", "Non-binary", "Prefer not to say"] as const;
+export const AGE_RANGE_OPTIONS = ["Under 18", "18–24", "25–34", "35–44", "45–54", "55–64", "65+"] as const;
+export const INTEREST_OPTIONS = [
+  "Clothes",
+  "Shoes",
+  "Jewelry & accessories",
+  "Beauty & grooming",
+  "Tech & gadgets",
+  "Home & kitchen",
+  "Books",
+  "Games & toys",
+  "Outdoors & sports",
+  "Music",
+  "Entertainment & events",
+  "Food & drink",
+  "Art & crafts",
+  "Travel",
+  "Pets",
+  "Wellness & fitness",
+] as const;
+
+export interface Profile {
+  id: string;
+  email: string | null;
+  display_name: string | null;
+  default_anonymous: boolean;
+  gender: string | null;
+  age_range: string | null;
+  interests: string[];
+  favorite_brands: string[];
+  sizes: string | null;
+  about: string | null;
+  onboarded_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+// A single AI-generated gift idea (from a profile).
+export interface GiftIdea {
+  title: string;
+  blurb: string;
+  price_range: string | null;
+  category: string | null;
+  url: string | null;
+}
+
+// ---------------------------------------------------------------------------
 // Buyer Wallet (Coupon Overview)
 // ---------------------------------------------------------------------------
 export type WalletKind = "coupon" | "gift_card" | "store_credit" | "loyalty" | "other";
@@ -121,6 +170,7 @@ export interface ListItem {
   priority: Priority;
   quantity: number;
   position: number;
+  suggested_by: string | null; // null = owner's own item; set = a giver's suggestion (owner-blind)
   deleted_at: string | null;
   created_at: string;
   updated_at: string;
@@ -268,7 +318,7 @@ export interface GiftPurchase {
 export interface Notification {
   id: string;
   user_id: string;
-  type: "item_changed" | "option_changed" | "list_shared" | "item_added" | "coupon_match" | "coupon_expiring";
+  type: "item_changed" | "option_changed" | "list_shared" | "item_added" | "item_suggested" | "coupon_match" | "coupon_expiring";
   list_id: string | null;
   item_id: string | null;
   option_id: string | null;

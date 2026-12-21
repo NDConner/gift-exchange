@@ -53,6 +53,46 @@ export async function removeContact(id: string) {
   return { ok: true };
 }
 
+export type ProfilePrefsInput = {
+  display_name?: string;
+  gender?: string | null;
+  age_range?: string | null;
+  interests?: string[];
+  favorite_brands?: string[];
+  sizes?: string | null;
+  about?: string | null;
+  markOnboarded?: boolean;
+};
+
+const cleanList = (xs?: string[]) =>
+  Array.from(new Set((xs ?? []).map((s) => s.trim()).filter(Boolean))).slice(0, 40);
+
+export async function saveProfilePrefs(input: ProfilePrefsInput) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const update: Record<string, unknown> = {};
+  if (input.display_name !== undefined) update.display_name = input.display_name.trim().slice(0, 80) || null;
+  if (input.gender !== undefined) update.gender = input.gender?.trim() || null;
+  if (input.age_range !== undefined) update.age_range = input.age_range?.trim() || null;
+  if (input.interests !== undefined) update.interests = cleanList(input.interests);
+  if (input.favorite_brands !== undefined) update.favorite_brands = cleanList(input.favorite_brands);
+  if (input.sizes !== undefined) update.sizes = input.sizes?.trim().slice(0, 500) || null;
+  if (input.about !== undefined) update.about = input.about?.trim().slice(0, 1000) || null;
+  if (input.markOnboarded) update.onboarded_at = new Date().toISOString();
+
+  if (Object.keys(update).length === 0) return { ok: true };
+  const { error } = await supabase.from("profiles").update(update).eq("id", user.id);
+  if (error) return { error: error.message };
+  revalidatePath("/settings");
+  revalidatePath("/welcome");
+  revalidatePath("/dashboard");
+  return { ok: true };
+}
+
 export async function setDefaultAnonymous(value: boolean) {
   const supabase = await createClient();
   const {

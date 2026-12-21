@@ -1,10 +1,20 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Bell, Gift, Plus, Settings, Ticket, Users, Wallet } from "lucide-react";
 import { Wordmark } from "@/components/brand";
+import { InviteButton } from "@/components/invite-button";
 import { createClient } from "@/lib/supabase/server";
 import { createList } from "@/app/lists/actions";
 import { OCCASIONS } from "@/lib/types";
+
+async function siteOrigin() {
+  if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL;
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  return `${proto}://${host}`;
+}
 
 export const dynamic = "force-dynamic";
 
@@ -62,6 +72,8 @@ export default async function DashboardPage() {
     .from("groups")
     .select("id,name,group_members(count)")
     .order("name", { ascending: true });
+
+  const inviteUrl = await siteOrigin();
 
   let ownerNames: Record<string, string> = {};
   if (sharedLists?.length) {
@@ -166,6 +178,11 @@ export default async function DashboardPage() {
             <Plus className="h-4 w-4" /> Create
           </button>
         </form>
+
+        {/* Invite */}
+        <div className="mt-6">
+          <InviteButton url={inviteUrl} />
+        </div>
 
         {/* Your lists */}
         <section className="mt-10">

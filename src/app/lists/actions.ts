@@ -102,6 +102,55 @@ export async function addItem(listId: string, title: string) {
   return { ok: true, item: data };
 }
 
+// ---------------------------------------------------------------------------
+// Giver suggestions — a giver adds a gift-idea item to someone's list. These
+// are OWNER-BLIND (RLS in 0021); other givers see and can claim them, the
+// suggester can remove their own. The owner never learns they exist.
+// ---------------------------------------------------------------------------
+const escapeHtml = (s: string) =>
+  s.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[c] as string));
+
+export async function addSuggestedItem(
+  listId: string,
+  input: { title: string; url?: string | null; note?: string | null },
+) {
+  const { supabase, user } = await requireUser();
+  const clean = input.title.trim();
+  if (!clean) return { error: "Give the gift idea a name." };
+  const { data: last } = await supabase
+    .from("list_items")
+    .select("position")
+    .eq("list_id", listId)
+    .order("position", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const position = (last?.position ?? 0) + 1;
+  const url = input.url?.trim();
+  const links = url && /^https?:\/\//i.test(url) ? [{ url, label: null, link_meta: null }] : [];
+  const note = input.note?.trim();
+  const description = note ? cleanDescription({ html: `<p>${escapeHtml(note)}</p>`, text: note }) : null;
+  const { data, error } = await supabase
+    .from("list_items")
+    .insert({ list_id: listId, title: clean, position, suggested_by: user.id, links, description })
+    .select("*, options:list_item_options(*)")
+    .single();
+  if (error) return { error: error.message };
+  revalidatePath(`/lists/${listId}`);
+  return { ok: true, item: data };
+}
+
+// Soft-delete so any claimer keeps their context (RLS: suggester-only).
+export async function removeSuggestedItem(itemId: string, listId: string) {
+  const { supabase } = await requireUser();
+  const { error } = await supabase
+    .from("list_items")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("id", itemId);
+  if (error) return { error: error.message };
+  revalidatePath(`/lists/${listId}`);
+  return { ok: true };
+}
+
 export async function updateItem(
   itemId: string,
   patch: {

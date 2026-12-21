@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, Gift, Loader2, Lock, MessageCircle, ShoppingBag, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, Gift, Lightbulb, Loader2, Lock, MessageCircle, Plus, ShoppingBag, Trash2, X } from "lucide-react";
 import { Wordmark } from "@/components/brand";
 import { RichText } from "@/components/rich-text";
 import { SubItemDisplay } from "@/components/sub-item-display";
@@ -10,6 +10,7 @@ import { ItemLinks } from "@/components/item-links";
 import { ItemPhoto } from "@/components/item-photo";
 import { ItemIcon } from "@/components/item-icon";
 import { CouponMatch } from "@/components/coupon-match";
+import { GiftIdeas } from "@/components/gift-ideas";
 import { createClient } from "@/lib/supabase/client";
 import {
   PRIORITY_LABELS,
@@ -21,7 +22,7 @@ import {
   type WalletItem,
   type WishList,
 } from "@/lib/types";
-import { addComment, claimTarget, deleteComment, releaseClaim, updateClaim } from "@/app/lists/actions";
+import { addComment, addSuggestedItem, claimTarget, deleteComment, releaseClaim, removeSuggestedItem, updateClaim } from "@/app/lists/actions";
 
 function upsert<T extends { id: string }>(rows: T[], row: T) {
   const i = rows.findIndex((r) => r.id === row.id);
@@ -50,6 +51,7 @@ export function GiverView({
   defaultAnonymous,
   ownerName,
   couponsByItem,
+  aiConfigured,
 }: {
   list: WishList;
   items: ListItem[];
@@ -61,9 +63,12 @@ export function GiverView({
   defaultAnonymous: boolean;
   ownerName: string;
   couponsByItem: Record<string, WalletItem[]>;
+  aiConfigured: boolean;
 }) {
   const [claims, setClaims] = useState<Claim[]>(initialClaims);
   const [comments, setComments] = useState<Comment[]>(initialComments);
+  const [extraSuggestions, setExtraSuggestions] = useState<ListItem[]>([]);
+  const [removedSuggestions, setRemovedSuggestions] = useState<Set<string>>(new Set());
 
   const who = (id: string): Person => ({
     name: id === currentUserId ? "You" : names[id] ?? "Someone",
@@ -107,13 +112,34 @@ export function GiverView({
     return m;
   }, [claims]);
 
-  const activeItems = items.filter((i) => !i.deleted_at);
+  // Owner's own items vs gift ideas givers suggested (owner-blind). Suggested
+  // items added this session live in extraSuggestions for instant feedback;
+  // once revalidation folds them into `items`, drop the local copy so we never
+  // render the same id twice.
+  const ownerActive = items.filter((i) => !i.deleted_at && !i.suggested_by);
+  const serverSuggested = items.filter(
+    (i) => !i.deleted_at && i.suggested_by && !removedSuggestions.has(i.id),
+  );
+  const serverSuggestedIds = new Set(serverSuggested.map((i) => i.id));
+  const suggestedActive = [
+    ...serverSuggested,
+    ...extraSuggestions.filter((i) => !removedSuggestions.has(i.id) && !serverSuggestedIds.has(i.id)),
+  ];
   const removedItems = items.filter(
     (i) =>
       i.deleted_at &&
+      !removedSuggestions.has(i.id) &&
       ((claimsByItem.get(i.id)?.length ?? 0) > 0 || comments.some((c) => c.item_id === i.id)),
   );
   const listComments = comments.filter((c) => c.item_id === null);
+
+  const suggesterName = (id: string | null) =>
+    !id ? null : id === currentUserId ? "you" : names[id] ?? "a giver";
+
+  async function removeSuggestion(id: string) {
+    setRemovedSuggestions((prev) => new Set(prev).add(id));
+    await removeSuggestedItem(id, list.id);
+  }
 
   const renderItem = (item: ListItem, removed: boolean) => (
     <ItemBlock
@@ -131,6 +157,9 @@ export function GiverView({
       onClaimChange={setClaims}
       onCommentAdd={(c) => setComments((p) => upsert(p, c))}
       onCommentDelete={(id) => setComments((p) => p.filter((x) => x.id !== id))}
+      suggestedByName={suggesterName(item.suggested_by)}
+      canRemoveSuggestion={item.suggested_by === currentUserId && !removed}
+      onRemoveSuggestion={() => removeSuggestion(item.id)}
     />
   );
 
@@ -162,13 +191,46 @@ export function GiverView({
         </div>
 
         <div className="mt-6 space-y-4">
-          {activeItems.map((item) => renderItem(item, false))}
-          {activeItems.length === 0 && (
+          {ownerActive.map((item) => renderItem(item, false))}
+          {ownerActive.length === 0 && (
             <p className="rounded-2xl border border-dashed border-border bg-card/50 p-8 text-center text-muted-foreground">
-              This list doesn&rsquo;t have any items yet.
+              {`${ownerName} hasn’t added anything yet — suggest a gift idea below to get the ball rolling.`}
             </p>
           )}
         </div>
+
+        {/* Gift ideas givers added — hidden from the owner (owner-blind). */}
+        <section className="mt-8">
+          <h2 className="flex items-center gap-2 text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+            <Lightbulb className="h-4 w-4" /> Gift ideas from the group
+          </h2>
+          <p className="mt-1 flex items-start gap-1.5 text-sm text-muted-foreground">
+            <Lock className="mt-0.5 h-3.5 w-3.5 flex-none text-accent" />
+            <span>{`Ideas givers added for ${ownerName}. ${ownerName} can’t see these — they’re just for the rest of us to coordinate and claim.`}</span>
+          </p>
+          {suggestedActive.length > 0 && (
+            <div className="mt-3 space-y-4">{suggestedActive.map((item) => renderItem(item, false))}</div>
+          )}
+          <div className="mt-4">
+            <GiftIdeas
+              forUserId={list.owner_id}
+              targetName={ownerName}
+              aiConfigured={aiConfigured}
+              triggerLabel={`Get gift ideas for ${ownerName}`}
+              addLabel="Suggest this"
+              onAdd={async (idea) => {
+                const r = await addSuggestedItem(list.id, { title: idea.title, url: idea.url, note: idea.blurb });
+                if (r?.item) setExtraSuggestions((p) => [...p, r.item as ListItem]);
+                return r;
+              }}
+            />
+          </div>
+          <SuggestComposer
+            listId={list.id}
+            ownerName={ownerName}
+            onAdded={(it) => setExtraSuggestions((p) => [...p, it])}
+          />
+        </section>
 
         {removedItems.length > 0 && (
           <section className="mt-8">
@@ -378,6 +440,9 @@ function ItemBlock({
   allClaims,
   onCommentAdd,
   onCommentDelete,
+  suggestedByName,
+  canRemoveSuggestion,
+  onRemoveSuggestion,
 }: {
   item: ListItem;
   removed: boolean;
@@ -392,6 +457,9 @@ function ItemBlock({
   allClaims: Claim[];
   onCommentAdd: (c: Comment) => void;
   onCommentDelete: (id: string) => void;
+  suggestedByName?: string | null;
+  canRemoveSuggestion?: boolean;
+  onRemoveSuggestion?: () => void;
 }) {
   const [showComments, setShowComments] = useState(false);
   const claimsFor = (optionId: string | null) => claims.filter((c) => c.option_id === optionId);
@@ -409,7 +477,23 @@ function ItemBlock({
   };
 
   return (
-    <div className={`rounded-2xl border border-border bg-card p-5 ${removed ? "opacity-70" : ""}`}>
+    <div className={`rounded-2xl border bg-card p-5 ${suggestedByName ? "border-accent/30" : "border-border"} ${removed ? "opacity-70" : ""}`}>
+      {suggestedByName && (
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent">
+            <Lightbulb className="h-3.5 w-3.5" /> Idea from {suggestedByName}
+          </span>
+          {canRemoveSuggestion && onRemoveSuggestion && (
+            <button
+              type="button"
+              onClick={onRemoveSuggestion}
+              className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-brand-strong"
+            >
+              <Trash2 className="h-3.5 w-3.5" /> Remove
+            </button>
+          )}
+        </div>
+      )}
       <div className="flex gap-3">
         <span className="mt-0.5 grid h-8 w-8 flex-none place-items-center rounded-lg bg-muted text-muted-foreground">
           <ItemIcon title={item.title} className="h-4 w-4" />
@@ -485,6 +569,85 @@ function ItemBlock({
           />
         </div>
       )}
+    </div>
+  );
+}
+
+function SuggestComposer({
+  listId,
+  ownerName,
+  onAdded,
+}: {
+  listId: string;
+  ownerName: string;
+  onAdded: (item: ListItem) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [url, setUrl] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function submit() {
+    if (!title.trim()) return;
+    setBusy(true);
+    setErr(null);
+    const r = await addSuggestedItem(listId, { title, url, note });
+    setBusy(false);
+    if (r?.error) {
+      setErr(r.error);
+      return;
+    }
+    if (r?.item) onAdded(r.item as ListItem);
+    setTitle("");
+    setUrl("");
+    setNote("");
+    setOpen(false);
+  }
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-dashed border-border bg-card px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      >
+        <Plus className="h-4 w-4" /> Suggest a gift idea
+      </button>
+    );
+  }
+
+  const inputCls =
+    "h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus-visible:border-ring";
+  return (
+    <div className="mt-4 space-y-3 rounded-2xl border border-accent/30 bg-card p-4">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-semibold text-foreground">Suggest a gift for {ownerName}</h3>
+        <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="text-muted-foreground hover:text-foreground">
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {`Only the other givers will see this — ${ownerName} won’t know. Add a link so it’s easy to buy.`}
+      </p>
+      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Gift idea (e.g. Lego Botanicals set)" className={inputCls} autoFocus />
+      <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Link (optional) — https://…" className={inputCls} />
+      <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (optional) — size, color, why it fits…" className={inputCls} />
+      {err && <p className="text-sm text-brand-strong">{err}</p>}
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={submit}
+          disabled={busy || !title.trim()}
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-4 text-sm font-semibold text-brand-foreground transition-colors hover:bg-brand-strong disabled:opacity-50"
+        >
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Add idea
+        </button>
+        <button type="button" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted">
+          Cancel
+        </button>
+      </div>
     </div>
   );
 }

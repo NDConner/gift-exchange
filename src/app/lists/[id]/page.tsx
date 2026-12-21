@@ -56,6 +56,7 @@ export default async function ListPage({
         myGroups={(myGroups ?? []) as { id: string; name: string }[]}
         contactEmails={(contacts ?? []).map((c) => c.email)}
         shareOrigin={await siteOrigin()}
+        aiConfigured={!!process.env.ANTHROPIC_API_KEY}
       />
     );
   }
@@ -80,6 +81,7 @@ export default async function ListPage({
       list.owner_id,
       ...((claims ?? []) as Claim[]).map((c) => c.claimer_id),
       ...((comments ?? []) as Comment[]).map((c) => c.author_id),
+      ...giverItems.map((i) => i.suggested_by),
     ]),
   ].filter((x): x is string => !!x);
   const { data: profs } = await supabase
@@ -124,6 +126,7 @@ export default async function ListPage({
       defaultAnonymous={me?.default_anonymous ?? false}
       ownerName={names[list.owner_id] ?? "Someone"}
       couponsByItem={couponsByItem}
+      aiConfigured={!!process.env.ANTHROPIC_API_KEY}
     />
   );
 }

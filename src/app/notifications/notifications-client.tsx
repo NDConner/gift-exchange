@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Archive, Bell, Check, CheckCheck, ExternalLink, Gift, PencilLine, Ticket, Users } from "lucide-react";
+import { Archive, Bell, Check, CheckCheck, ExternalLink, Gift, Lightbulb, PencilLine, Ticket, Users } from "lucide-react";
 import type { Notification } from "@/lib/types";
 import { archiveNotification, markAllNotificationsRead, markNotificationRead } from "./actions";
 
 const ICONS: Record<string, typeof Bell> = {
   list_shared: Users,
   item_added: Gift,
+  item_suggested: Lightbulb,
   item_changed: PencilLine,
   option_changed: PencilLine,
   coupon_match: Ticket,
